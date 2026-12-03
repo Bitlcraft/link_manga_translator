@@ -3,10 +3,10 @@
 **/*.rs.bk
 
 # Portable app data, downloaded models, runtimes & caches (never commit multi-GB weights)
-data/
-models/
-runtime/
-cache/
+/data/
+/models/
+/runtime/
+/cache/
 data_dir.txt
 config.json
 *.gguf
