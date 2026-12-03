@@ -1,0 +1,26 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+
+# Portable app data, downloaded models, runtimes & caches (never commit multi-GB weights)
+/data/
+/models/
+/runtime/
+/cache/
+data_dir.txt
+config.json
+*.gguf
+*.onnx
+*.part
+*.dll
+*.nupkg
+
+# Machine-local cargo linker overrides
+/.cargo/config.toml
+/tools/
+
+# Local E2E / temporary test outputs
+/e2e_tests/
+*.log
+.DS_Store
+Thumbs.db
