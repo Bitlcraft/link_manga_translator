@@ -65,7 +65,7 @@ impl ModelsPanelState {
             available_ggufs,
             feedback: None,
             custom_data_dir_input: config.base_dir.display().to_string(),
-            hf_query: "HY-MT GGUF".to_string(),
+            hf_query: "Hy-MT3 GGUF".to_string(),
             hf_searching: false,
             hf_results: Vec::new(),
             hf_selected_repo: None,
@@ -472,7 +472,7 @@ fn show_hf_tab(ui: &mut egui::Ui, state: &mut ModelsPanelState) -> ModelsPanelAc
         let resp = ui.add(
             egui::TextEdit::singleline(&mut state.hf_query)
                 .desired_width(360.0)
-                .hint_text("Например: HY-MT, Qwen2.5, Sakura, или repo_id (tencent/HY-MT1.5-7B-GGUF)"),
+                .hint_text("Например: Hy-MT3, Qwen3, Sakura, или repo_id (tencent/Hy-MT3-7B-GGUF)"),
         );
         let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         if (ui.add_enabled(!state.hf_searching, egui::Button::new("Найти на Hugging Face")).clicked()

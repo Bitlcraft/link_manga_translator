@@ -15,9 +15,11 @@ use crate::runtime::{ArtifactKind, RuntimeManager, collect_llama_dll_search_dirs
 use crate::translate::validate_loopback_endpoint;
 
 const MODEL_PRIORITY_IDS: &[&str] = &[
-    "hy_mt_7b_q4_k_m",
-    "hy_mt_1_8b_q4_k_m",
-    "qwen2_5_7b_instruct_q4_k_m",
+    "hy_mt3_7b_q4_k_m",
+    "hy_mt3_30b_a3b_q4_k_m",
+    "qwen3_8b_q4_k_m",
+    "qwen3_4b_q4_k_m",
+    "hy_mt3_1_8b_q4_k_m",
 ];
 
 const MAX_STDERR_TAIL_BYTES: usize = 8 * 1024;
@@ -57,7 +59,7 @@ impl LlamaServerConfig {
                 expected_path: config
                     .models_dir
                     .join("translate")
-                    .join("HY-MT1.5-7B-Q4_K_M.gguf")
+                    .join("Hy-MT3-7B-Q4_K_M.gguf")
                     .display()
                     .to_string(),
             }
@@ -891,12 +893,12 @@ mod tests {
         assert_eq!(resolved1.model_path, custom_gguf);
         assert_eq!(resolved1.gpu_layers, 99);
 
-        let hy_1_8 = translate_dir.join("HY-MT1.5-1.8B-Q4_K_M.gguf");
+        let hy_1_8 = translate_dir.join("Hy-MT3-1.8B-Q4_K_M.gguf");
         std::fs::write(&hy_1_8, b"gguf18").unwrap();
         let resolved2 = LlamaServerConfig::from_runtime(&cfg).unwrap();
         assert_eq!(resolved2.model_path, hy_1_8);
 
-        let hy_7 = translate_dir.join("HY-MT1.5-7B-Q4_K_M.gguf");
+        let hy_7 = translate_dir.join("Hy-MT3-7B-Q4_K_M.gguf");
         std::fs::write(&hy_7, b"gguf7").unwrap();
         cfg.prefer_gpu = false;
         let resolved3 = LlamaServerConfig::from_runtime(&cfg).unwrap();

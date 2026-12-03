@@ -65,37 +65,59 @@ pub struct RecommendedModelCard {
 pub fn recommended_translation_models() -> Vec<RecommendedModelCard> {
     vec![
         RecommendedModelCard {
-            id: "hy_mt_7b_q4_k_m",
-            title: "Tencent HY-MT1.5 7B (Q4_K_M)",
-            filename: "HY-MT1.5-7B-Q4_K_M.gguf",
-            download_url: "https://huggingface.co/tencent/HY-MT1.5-7B-GGUF/resolve/main/HY-MT1.5-7B-Q4_K_M.gguf",
-            size_gb: 4.31,
+            id: "hy_mt3_7b_q4_k_m",
+            title: "Tencent Hy-MT3 7B (Q4_K_M)",
+            filename: "Hy-MT3-7B-Q4_K_M.gguf",
+            download_url: "https://huggingface.co/tencent/Hy-MT3-7B-GGUF/resolve/main/Hy-MT3-7B-Q4_K_M.gguf",
+            size_gb: 4.79,
             min_vram_mb: 6000,
             min_ram_mb: 12000,
-            quality_label: "Высокое качество (спец. переводчик)",
-            description_ru: "Лучший баланс качества перевода манги (JA/EN/KO/ZH -> RU). Рекомендуется для видеокарт с 6-8 ГБ VRAM и выше.",
+            quality_label: "Актуальный флагман 7B (спец. переводчик)",
+            description_ru: "Новейший специализированный переводчик от Tencent (102 языка). Лучший баланс скорости и качества перевода манги (JA/EN/KO/ZH) для GPU от 6-8 ГБ VRAM.",
         },
         RecommendedModelCard {
-            id: "hy_mt_1_8b_q4_k_m",
-            title: "Tencent HY-MT1.5 1.8B (Q4_K_M)",
-            filename: "HY-MT1.5-1.8B-Q4_K_M.gguf",
-            download_url: "https://huggingface.co/tencent/HY-MT1.5-1.8B-GGUF/resolve/main/HY-MT1.5-1.8B-Q4_K_M.gguf",
-            size_gb: 1.06,
+            id: "hy_mt3_1_8b_q4_k_m",
+            title: "Tencent Hy-MT3 1.8B (Q4_K_M)",
+            filename: "Hy-MT3-1.8B-Q4_K_M.gguf",
+            download_url: "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q4_K_M.gguf",
+            size_gb: 1.26,
             min_vram_mb: 2048,
             min_ram_mb: 6000,
-            quality_label: "Быстрая и лёгкая",
-            description_ru: "Очень быстрая компактная модель перевода. Идеально подходит для слабых видеокарт (2-4 ГБ VRAM), встроенной графики или работы на CPU.",
+            quality_label: "Сверхбыстрая и компактная",
+            description_ru: "Компактная версия Hy-MT3 нового поколения. Отлично работает на слабых видеокартах (2-4 ГБ VRAM), встроенной графике и на CPU.",
         },
         RecommendedModelCard {
-            id: "qwen2_5_7b_instruct_q4_k_m",
-            title: "Qwen2.5 7B Instruct (Q4_K_M)",
-            filename: "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
-            download_url: "https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf",
-            size_gb: 4.36,
+            id: "qwen3_4b_q4_k_m",
+            title: "Qwen3 4B (Q4_K_M)",
+            filename: "Qwen3-4B-Q4_K_M.gguf",
+            download_url: "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
+            size_gb: 2.33,
+            min_vram_mb: 4096,
+            min_ram_mb: 8000,
+            quality_label: "Средняя универсальная (4 ГБ VRAM)",
+            description_ru: "Современная лёгкая модель Qwen3. Хорошо чувствует диалоги и шутки, оптимальна для видеокарт на 4 ГБ VRAM.",
+        },
+        RecommendedModelCard {
+            id: "qwen3_8b_q4_k_m",
+            title: "Qwen3 8B (Q4_K_M)",
+            filename: "Qwen3-8B-Q4_K_M.gguf",
+            download_url: "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf",
+            size_gb: 4.68,
             min_vram_mb: 6000,
             min_ram_mb: 12000,
-            quality_label: "Универсальная LLM (хороший контекст)",
-            description_ru: "Универсальная модель с отличным пониманием сленга и диалогов в комиксах. Подходит для GPU с 6-8+ ГБ VRAM.",
+            quality_label: "Универсальная LLM (сильный контекст)",
+            description_ru: "Актуальная универсальная модель Qwen3 8B с отличным пониманием сленга, отсылок и художественного стиля в комиксах. Для GPU 6-8+ ГБ VRAM.",
+        },
+        RecommendedModelCard {
+            id: "hy_mt3_30b_a3b_q4_k_m",
+            title: "Tencent Hy-MT3 30B-A3B MoE (Q4_K_M)",
+            filename: "Hy-MT3-30B-A3B-Q4_K_M.gguf",
+            download_url: "https://huggingface.co/tencent/Hy-MT3-30B-A3B-GGUF/resolve/main/Hy-MT3-30B-A3B-Q4_K_M.gguf",
+            size_gb: 18.16,
+            min_vram_mb: 20000,
+            min_ram_mb: 32000,
+            quality_label: "Топовое качество (MoE 30B / 3B активных)",
+            description_ru: "Флагманская MoE-модель перевода Hy-MT3: максимальное качество на уровне крупных облачных моделей при высокой скорости. Для GPU 20-24 ГБ VRAM или Mac 32+ ГБ.",
         },
     ]
 }
@@ -302,9 +324,11 @@ pub fn detect_hardware() -> HardwareProfile {
     let recommended_gguf_id = if vram_mb.unwrap_or(0) >= 6000
         || (gpu_vendor == GpuVendor::Apple && ram_mb.unwrap_or(0) >= 16000)
     {
-        "hy_mt_7b_q4_k_m".to_string()
+        "hy_mt3_7b_q4_k_m".to_string()
+    } else if vram_mb.unwrap_or(0) >= 4000 {
+        "qwen3_4b_q4_k_m".to_string()
     } else {
-        "hy_mt_1_8b_q4_k_m".to_string()
+        "hy_mt3_1_8b_q4_k_m".to_string()
     };
 
     let vram_str = vram_mb
