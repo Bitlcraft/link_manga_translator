@@ -535,6 +535,20 @@ impl MangaTranslatorApp {
         }
     }
 
+    fn stop_shared_translator_sync(&mut self) {
+        let holder = Arc::clone(&self.shared_translator);
+        self.rt.block_on(async move {
+            let taken = {
+                let mut guard = holder.lock().await;
+                guard.take()
+            };
+            if let Some(tr) = taken {
+                shutdown_translator(tr).await;
+            }
+        });
+        self.llama_status_label = "остановлен (запуск по требованию)".to_string();
+    }
+
     fn poll_events(&mut self) {
         while let Ok(event) = self.rx.try_recv() {
             match event {
@@ -1057,6 +1071,104 @@ impl eframe::App for MangaTranslatorApp {
                 ModelsPanelAction::ConfigChanged => {
                     self.viewer_state.zoom_anchor = self.config.zoom_anchor;
                     self.reset_shared_translator();
+                }
+                ModelsPanelAction::DeleteCache => {
+                    match std::fs::remove_dir_all(&self.config.cache_dir) {
+                        Ok(()) => {
+                            self.models_state.feedback =
+                                Some("Кэш (cache/) успешно очищен.".to_string());
+                        }
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                            self.models_state.feedback = Some("Папка cache/ уже пуста.".to_string());
+                        }
+                        Err(e) => {
+                            self.models_state.feedback =
+                                Some(format!("Ошибка очистки cache/: {e}"));
+                        }
+                    }
+                    self.models_state.refresh(&self.config);
+                }
+                ModelsPanelAction::DeleteRuntime => {
+                    self.stop_shared_translator_sync();
+                    match std::fs::remove_dir_all(&self.config.runtime_dir) {
+                        Ok(()) => {
+                            self.config.ort_dylib_path = None;
+                            self.config.llama_server_path = None;
+                            let _ = self.config.save();
+                            self.models_state.feedback = Some(
+                                "Локальные рантаймы (runtime/) удалены. Можно заново выбрать ускорение во вкладке «Для новичков»."
+                                    .to_string(),
+                            );
+                        }
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                            self.models_state.feedback =
+                                Some("Папка runtime/ уже пуста.".to_string());
+                        }
+                        Err(e) => {
+                            self.models_state.feedback =
+                                Some(format!("Ошибка удаления runtime/: {e}"));
+                        }
+                    }
+                    self.models_state.refresh(&self.config);
+                }
+                ModelsPanelAction::DeleteAllModels => {
+                    self.stop_shared_translator_sync();
+                    match std::fs::remove_dir_all(&self.config.models_dir) {
+                        Ok(()) => {
+                            self.config.selected_gguf_path = None;
+                            let _ = self.config.save();
+                            self.models_state.feedback =
+                                Some("Все скачанные модели (models/) удалены.".to_string());
+                        }
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                            self.models_state.feedback =
+                                Some("Папка models/ уже пуста.".to_string());
+                        }
+                        Err(e) => {
+                            self.models_state.feedback =
+                                Some(format!("Ошибка удаления models/: {e}"));
+                        }
+                    }
+                    self.models_state.refresh(&self.config);
+                }
+                ModelsPanelAction::DeleteSingleFile(path) => {
+                    self.stop_shared_translator_sync();
+                    match std::fs::remove_file(&path) {
+                        Ok(()) => {
+                            if self.config.selected_gguf_path.as_ref() == Some(&path) {
+                                self.config.selected_gguf_path = None;
+                                let _ = self.config.save();
+                            }
+                            self.models_state.feedback =
+                                Some(format!("Файл удалён: {}", path.display()));
+                        }
+                        Err(e) => {
+                            self.models_state.feedback =
+                                Some(format!("Не удалось удалить файл: {e}"));
+                        }
+                    }
+                    self.models_state.refresh(&self.config);
+                }
+                ModelsPanelAction::FullResetToFirstLaunch => {
+                    self.stop_shared_translator_sync();
+                    let _ = std::fs::remove_dir_all(&self.config.models_dir);
+                    let _ = std::fs::remove_dir_all(&self.config.runtime_dir);
+                    let _ = std::fs::remove_dir_all(&self.config.cache_dir);
+                    let _ = std::fs::remove_file(&self.config.config_path);
+                    let fresh = AppConfig::from_base_dir(self.config.base_dir.clone());
+                    let _ = fresh.save();
+                    self.config = fresh;
+                    self.auth_state = AuthPanelState::from_auth_config(&self.config.auth);
+                    self.viewer_state.zoom_anchor = self.config.zoom_anchor;
+                    self.viewer_state.font_scale = self.config.font_scale;
+                    self.export_dir_input =
+                        self.config.cache_dir.join("export").display().to_string();
+                    self.models_state.refresh(&self.config);
+                    self.models_state.active_tab = super::models_panel::ModelsTab::Beginner;
+                    self.models_state.feedback = Some(
+                        "Выполнен полный сброс: models/, runtime/, cache/ удалены, создан чистый config.json."
+                            .to_string(),
+                    );
                 }
                 ModelsPanelAction::None => {}
             }

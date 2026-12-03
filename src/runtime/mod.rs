@@ -465,20 +465,6 @@ impl RuntimeManager {
             return Some((flat_in_models, "models_dir_flat".to_string()));
         }
 
-        // Gentle read-only fallback for users migrating from older %LOCALAPPDATA% installs
-        // when running in portable mode next to the executable.
-        if let Some(portable_default) = AppConfig::default_portable_base_dir() {
-            if self.config.base_dir == portable_default {
-                if let Some(local_appdata) = std::env::var_os("LOCALAPPDATA") {
-                    let legacy_base = PathBuf::from(local_appdata).join("link_manga_translator");
-                    let under_legacy = legacy_base.join(&spec.relative_subdir).join(&spec.filename);
-                    if is_non_empty_file(&under_legacy) {
-                        return Some((under_legacy, "legacy_localappdata".to_string()));
-                    }
-                }
-            }
-        }
-
         None
     }
 

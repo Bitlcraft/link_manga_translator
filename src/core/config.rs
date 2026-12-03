@@ -257,7 +257,7 @@ impl AppConfig {
                 }
             }
         }
-        Some(exe_dir.join("data"))
+        Some(exe_dir)
     }
 
     pub fn set_custom_data_dir(&mut self, new_base_dir: PathBuf) -> Result<(), AppError> {
@@ -331,6 +331,8 @@ impl AppConfig {
             loaded.config_path = default_cfg.config_path;
             Ok(loaded)
         } else {
+            // Create config.json right next to the app on first launch so settings are visible & portable
+            let _ = default_cfg.save();
             Ok(default_cfg)
         }
     }

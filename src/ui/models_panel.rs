@@ -22,6 +22,7 @@ pub enum ModelsTab {
     HuggingFace,
     CustomAndStatus,
     Auth,
+    Uninstall,
 }
 
 #[derive(Clone)]
@@ -42,6 +43,12 @@ pub struct ModelsPanelState {
     pub hf_loading_files: bool,
     pub hf_files: Vec<HfGgufFile>,
     hf_icon_tex: Option<egui::TextureHandle>,
+    // Uninstall / cleanup confirmation & disk usage
+    pub confirm_delete_models: bool,
+    pub confirm_full_reset: bool,
+    pub disk_models_bytes: u64,
+    pub disk_runtime_bytes: u64,
+    pub disk_cache_bytes: u64,
 }
 
 impl ModelsPanelState {
@@ -65,6 +72,11 @@ impl ModelsPanelState {
             hf_loading_files: false,
             hf_files: Vec::new(),
             hf_icon_tex: None,
+            confirm_delete_models: false,
+            confirm_full_reset: false,
+            disk_models_bytes: dir_size_bytes(&config.models_dir),
+            disk_runtime_bytes: dir_size_bytes(&config.runtime_dir),
+            disk_cache_bytes: dir_size_bytes(&config.cache_dir),
         }
     }
 
@@ -86,6 +98,9 @@ impl ModelsPanelState {
         self.inventory = RuntimeManager::new(config.clone()).inspect();
         self.available_ggufs = discover_available_ggufs(config, &self.inventory);
         self.custom_data_dir_input = config.base_dir.display().to_string();
+        self.disk_models_bytes = dir_size_bytes(&config.models_dir);
+        self.disk_runtime_bytes = dir_size_bytes(&config.runtime_dir);
+        self.disk_cache_bytes = dir_size_bytes(&config.cache_dir);
     }
 
     pub fn refresh_hardware(&mut self) {
@@ -170,6 +185,11 @@ pub enum ModelsPanelAction {
     DownloadHfGguf { url: String, filename: String },
     DataDirChanged(PathBuf),
     ConfigChanged,
+    DeleteCache,
+    DeleteRuntime,
+    DeleteAllModels,
+    DeleteSingleFile(PathBuf),
+    FullResetToFirstLaunch,
 }
 
 pub fn show(
@@ -230,6 +250,19 @@ pub fn show(
             state.active_tab = ModelsTab::Auth;
             ui.ctx().request_repaint();
         }
+        if ui
+            .selectable_label(
+                state.active_tab == ModelsTab::Uninstall,
+                "Удаление и сброс",
+            )
+            .clicked()
+        {
+            state.active_tab = ModelsTab::Uninstall;
+            state.confirm_delete_models = false;
+            state.confirm_full_reset = false;
+            state.refresh(config);
+            ui.ctx().request_repaint();
+        }
     });
 
     ui.separator();
@@ -265,6 +298,7 @@ pub fn show(
                 });
             ModelsPanelAction::None
         }
+        ModelsTab::Uninstall => show_uninstall_tab(ui, state, config),
     }
 }
 
@@ -854,6 +888,203 @@ fn show_custom_status_tab(
                         });
                     }
                 });
+        });
+
+    action
+}
+
+fn dir_size_bytes(path: &std::path::Path) -> u64 {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return 0;
+    };
+    if meta.is_file() {
+        return meta.len();
+    }
+    let Ok(entries) = std::fs::read_dir(path) else {
+        return 0;
+    };
+    let mut total = 0u64;
+    for entry in entries.flatten() {
+        total = total.saturating_add(dir_size_bytes(&entry.path()));
+    }
+    total
+}
+
+fn show_uninstall_tab(
+    ui: &mut egui::Ui,
+    state: &mut ModelsPanelState,
+    config: &AppConfig,
+) -> ModelsPanelAction {
+    let mut action = ModelsPanelAction::None;
+
+    egui::ScrollArea::vertical()
+        .id_salt("uninstall_scroll")
+        .show(ui, |ui| {
+            ui.heading("Удаление скачанных компонентов и сброс");
+            ui.add_space(4.0);
+
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.strong("Как программа хранит файлы и NVIDIA CUDA");
+                ui.label(
+                    "• Программа полностью портативна: конфиг (config.json), модели (models/), локальные рантаймы (runtime/) и кэш (cache/) хранятся в одной папке рядом с программой (или в выбранной вами папке).",
+                );
+                ui.label(
+                    "• Программа НЕ устанавливает системный NVIDIA CUDA Toolkit в Windows, не трогает реестр и системные драйверы. Все скачанные CUDA / Vulkan / ONNX DLL и llama-server лежат только в папке runtime/ и удаляются бесследно кнопками ниже (или удалением самой папки программы).",
+                );
+                ui.weak(
+                    "Если вы ранее устанавливали системный NVIDIA CUDA Toolkit вручную отдельно, удалить его можно через «Параметры Windows → Приложения».",
+                );
+            });
+
+            ui.add_space(8.0);
+            let total = state.disk_models_bytes
+                + state.disk_runtime_bytes
+                + state.disk_cache_bytes;
+            ui.label(format!(
+                "Папка данных: {}   |   Всего занято: {}",
+                config.base_dir.display(),
+                format_bytes(total)
+            ));
+            ui.add_space(6.0);
+
+            // Cache cleanup
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.strong(format!("Кэш (cache/): {}", format_bytes(state.disk_cache_bytes)));
+                    if ui
+                        .add_enabled(
+                            !state.setup_running && state.disk_cache_bytes > 0,
+                            egui::Button::new("Очистить кэш"),
+                        )
+                        .clicked()
+                    {
+                        action = ModelsPanelAction::DeleteCache;
+                    }
+                });
+                ui.weak("Временные файлы скачивания и экспорта по умолчанию.");
+            });
+
+            ui.add_space(6.0);
+
+            // Runtime cleanup (CUDA / Vulkan / ONNX / llama-server)
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.strong(format!(
+                        "Локальные рантаймы (runtime/): {}",
+                        format_bytes(state.disk_runtime_bytes)
+                    ));
+                    if ui
+                        .add_enabled(
+                            !state.setup_running && state.disk_runtime_bytes > 0,
+                            egui::Button::new("Удалить рантаймы (CUDA / Vulkan / ONNX / llama-server)"),
+                        )
+                        .clicked()
+                    {
+                        action = ModelsPanelAction::DeleteRuntime;
+                    }
+                });
+                ui.weak(
+                    "Остановит локальный llama-server и удалит все скачанные программой DLL/EXE из runtime/. При следующем запуске можно заново выбрать CUDA, Vulkan или CPU.",
+                );
+            });
+
+            ui.add_space(6.0);
+
+            // Individual GGUF models + bulk models deletion
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.strong(format!(
+                        "Скачанные модели (models/): {}",
+                        format_bytes(state.disk_models_bytes)
+                    ));
+                    if !state.confirm_delete_models {
+                        if ui
+                            .add_enabled(
+                                !state.setup_running && state.disk_models_bytes > 0,
+                                egui::Button::new("Удалить все модели"),
+                            )
+                            .clicked()
+                        {
+                            state.confirm_delete_models = true;
+                        }
+                    } else {
+                        ui.colored_label(
+                            egui::Color32::from_rgb(255, 140, 120),
+                            "Точно удалить все OCR и GGUF модели?",
+                        );
+                        if ui.button("Да, удалить models/").clicked() {
+                            state.confirm_delete_models = false;
+                            action = ModelsPanelAction::DeleteAllModels;
+                        }
+                        if ui.button("Отмена").clicked() {
+                            state.confirm_delete_models = false;
+                        }
+                    }
+                });
+
+                let local_ggufs: Vec<PathBuf> = state
+                    .available_ggufs
+                    .iter()
+                    .filter(|p| p.starts_with(&config.models_dir))
+                    .cloned()
+                    .collect();
+                if !local_ggufs.is_empty() {
+                    ui.add_space(4.0);
+                    ui.weak("Отдельные GGUF-модели в models/translate/:");
+                    for gguf in local_ggufs {
+                        let sz = std::fs::metadata(&gguf).map(|m| m.len()).unwrap_or(0);
+                        let name = gguf
+                            .file_name()
+                            .map(|s| s.to_string_lossy().to_string())
+                            .unwrap_or_else(|| gguf.display().to_string());
+                        ui.horizontal(|ui| {
+                            if ui
+                                .add_enabled(!state.setup_running, egui::Button::new("Удалить"))
+                                .clicked()
+                            {
+                                action = ModelsPanelAction::DeleteSingleFile(gguf.clone());
+                            }
+                            ui.label(format!("{name} ({})", format_bytes(sz)));
+                        });
+                    }
+                }
+            });
+
+            ui.add_space(8.0);
+
+            // Full reset to first launch
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.strong("Полный сброс (как при первом запуске)");
+                ui.weak(
+                    "Остановит сервер, удалит models/, runtime/, cache/ и пересоздаст чистый config.json рядом с программой. Удобно для полной очистки или проверки первого запуска.",
+                );
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    if !state.confirm_full_reset {
+                        if ui
+                            .add_enabled(
+                                !state.setup_running,
+                                egui::Button::new("Сбросить всё до первого запуска"),
+                            )
+                            .clicked()
+                        {
+                            state.confirm_full_reset = true;
+                        }
+                    } else {
+                        ui.colored_label(
+                            egui::Color32::from_rgb(255, 110, 110),
+                            "Удалить models/, runtime/, cache/ и сбросить config.json?",
+                        );
+                        if ui.button("Подтвердить полный сброс").clicked() {
+                            state.confirm_full_reset = false;
+                            action = ModelsPanelAction::FullResetToFirstLaunch;
+                        }
+                        if ui.button("Отмена").clicked() {
+                            state.confirm_full_reset = false;
+                        }
+                    }
+                });
+            });
         });
 
     action
