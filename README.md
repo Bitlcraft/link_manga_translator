@@ -25,6 +25,17 @@
 
 ---
 
+## 📸 In Action
+
+<p align="center">
+  <img src="docs/images/screenshot_side_by_side.png" alt="Link Manga Translator — Side-by-Side Translation Preview" width="100%" />
+</p>
+<p align="center">
+  <em>Side-by-Side mode translating an X / Twitter comic thread locally with automatic bubble detection, OCR, inpainting, typesetting, and the live Text Inspector.</em>
+</p>
+
+---
+
 ## ✨ Features
 
 - **Link-First Extraction (X / Twitter, Pixiv & Arbitrary Websites)**
@@ -45,7 +56,7 @@
   - **Portable Storage**: All configs, models, and caches live in `data/` right next to the executable by default (or any custom folder you choose).
 - **Comfortable Manga Reader UI**
   - **3 View Modes**: `Overlay` (inpainted + typeset bubbles), `Side-by-Side`, and `Original + Callouts`.
-  - **Cursor-Anchored or Center Zoom** (toggleable) + live **Font Scale** slider (`0.7x–1.8x`).
+  - **Cursor-Anchored or Center Zoom** (toggleable) + live **Font Scale** slider (`0.7x–2.2x`).
   - **Hold `Space`** in Overlay mode to instantly peek at the original artwork.
   - **Collapsible Text Inspector** (`I`), **Recent URLs History**, **Single-Page / Full PNG Export**, and **Open Export Folder**.
 

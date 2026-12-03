@@ -53,8 +53,8 @@ pub fn launch_gui(config: AppConfig) -> Result<(), AppError> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Link Manga Translator")
-            .with_inner_size([1280.0, 820.0])
-            .with_min_inner_size([860.0, 560.0])
+            .with_inner_size([1320.0, 840.0])
+            .with_min_inner_size([1160.0, 740.0])
             .with_visible(true),
         renderer: eframe::Renderer::Glow,
         ..Default::default()

@@ -236,13 +236,16 @@ fn choose_layout(
     avail_h: f32,
     font_scale: f32,
 ) -> ChosenLayout {
-    let scale_mul = font_scale.clamp(0.6, 2.0);
-    let max_size = (avail_w.min(avail_h) * 0.65 * scale_mul).clamp(16.0, 76.0);
-    let min_size = (9.5 * scale_mul).clamp(8.0, 18.0);
-    let readable_threshold = (14.0 * scale_mul).clamp(11.0, 26.0);
+    let scale_mul = font_scale.clamp(0.6, 2.5);
+    // Use generous upper bound so short 1-2 line bubbles match original comic lettering size
+    let base_max = (avail_h * 0.95).min(avail_w * 0.85).clamp(20.0, 110.0);
+    let max_size = (base_max * scale_mul.min(1.35)).clamp(20.0, 130.0);
+    let min_size = (11.0 * scale_mul.min(1.5)).clamp(8.5, 22.0);
+    let readable_threshold = (16.0 * scale_mul.min(1.4)).clamp(12.0, 32.0);
     let max_w = (avail_w - 2.0).max(1.0);
     let sizes = build_candidate_sizes(max_size, min_size);
-    let leading = 1.08f32;
+    // Visual line height in NotoSans is ~0.88 of full ascent+descent box; tight manga leading = 0.98 * size
+    let leading_mul = 0.98f32;
 
     // Pass 1: fit cleanly without mid-word forced breaks
     let mut pass1_best: Option<ChosenLayout> = None;
@@ -252,9 +255,10 @@ fn choose_layout(
         if forced_break || lines.is_empty() {
             continue;
         }
-        let line_h = scaled.height().max(size);
-        let line_step = line_h * leading;
-        let total_h = (lines.len() - 1) as f32 * line_step + line_h;
+        let line_h = (scaled.ascent() - scaled.descent()).max(size * 0.85);
+        let visual_h = size * 0.88;
+        let line_step = (line_h * 0.92).max(size * leading_mul);
+        let total_h = (lines.len() - 1) as f32 * line_step + visual_h;
         let all_fit_w = lines.iter().all(|l| measure_width(&scaled, l) <= avail_w);
         if all_fit_w && total_h <= avail_h {
             pass1_best = Some(ChosenLayout {
@@ -285,9 +289,10 @@ fn choose_layout(
         if lines.is_empty() {
             continue;
         }
-        let line_h = scaled.height().max(size);
-        let line_step = line_h * leading;
-        let total_h = (lines.len() - 1) as f32 * line_step + line_h;
+        let line_h = (scaled.ascent() - scaled.descent()).max(size * 0.85);
+        let visual_h = size * 0.88;
+        let line_step = (line_h * 0.92).max(size * leading_mul);
+        let total_h = (lines.len() - 1) as f32 * line_step + visual_h;
         let all_fit_w = lines.iter().all(|l| measure_width(&scaled, l) <= avail_w);
         if all_fit_w && total_h <= avail_h {
             if let Some(p1) = pass1_best {
@@ -312,8 +317,9 @@ fn choose_layout(
     let floor_size = min_size.min(avail_h.max(8.0));
     let scaled = font.as_scaled(PxScale::from(floor_size));
     let (mut lines, _) = wrap_lines(&scaled, text, max_w);
-    let line_h = scaled.height().max(floor_size);
-    let line_step = line_h * leading;
+    let line_h = (scaled.ascent() - scaled.descent()).max(floor_size * 0.85);
+    let visual_h = floor_size * 0.88;
+    let line_step = (line_h * 0.92).max(floor_size * leading_mul);
     let max_lines = ((avail_h / line_step).floor() as usize).max(1);
     if lines.len() > max_lines {
         lines.truncate(max_lines);
@@ -321,7 +327,7 @@ fn choose_layout(
     let total_h = if lines.is_empty() {
         0.0
     } else {
-        (lines.len() - 1) as f32 * line_step + line_h
+        (lines.len() - 1) as f32 * line_step + visual_h
     };
 
     ChosenLayout {
@@ -351,7 +357,27 @@ pub fn draw_translated_bubble_scaled(
     font_scale: f32,
 ) {
     let (img_w, img_h) = canvas.dimensions();
-    let Some((x0, y0, x1, y1)) = clamp_bbox(bbox, img_w, img_h) else {
+    let scale_mul = font_scale.clamp(0.6, 2.5);
+
+    // When user explicitly scales font > 1.0x, expand the layout & clip box around the bubble center
+    // so tight text-line bboxes don't cap the enlarged font back down to the old size.
+    let effective_bbox = if scale_mul > 1.01 {
+        let expand = 1.0 + (scale_mul - 1.0) * 0.55;
+        let cx = bbox.x + bbox.width * 0.5;
+        let cy = bbox.y + bbox.height * 0.5;
+        let nw = bbox.width * expand;
+        let nh = bbox.height * expand;
+        BoundingBox {
+            x: cx - nw * 0.5,
+            y: cy - nh * 0.5,
+            width: nw,
+            height: nh,
+        }
+    } else {
+        bbox
+    };
+
+    let Some((x0, y0, x1, y1)) = clamp_bbox(effective_bbox, img_w, img_h) else {
         return;
     };
     let bw = (x1 - x0) as f32;
@@ -365,8 +391,8 @@ pub fn draw_translated_bubble_scaled(
         return;
     }
 
-    let pad_x = (bw * 0.05).clamp(2.0, 10.0).min(bw * 0.18);
-    let pad_y = (bh * 0.05).clamp(2.0, 10.0).min(bh * 0.18);
+    let pad_x = (bw * 0.025).clamp(1.0, 6.0).min(bw * 0.12);
+    let pad_y = (bh * 0.025).clamp(1.0, 6.0).min(bh * 0.12);
     let inner_x = (x0 as f32) + pad_x;
     let inner_y = (y0 as f32) + pad_y;
     let avail_w = (bw - 2.0 * pad_x).max(4.0);
@@ -380,7 +406,7 @@ pub fn draw_translated_bubble_scaled(
         return;
     }
 
-    let layout = choose_layout(font, &clean_text, avail_w, avail_h, font_scale);
+    let layout = choose_layout(font, &clean_text, avail_w, avail_h, scale_mul);
     if layout.lines.is_empty() {
         return;
     }

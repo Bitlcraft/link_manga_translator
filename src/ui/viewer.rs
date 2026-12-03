@@ -233,7 +233,7 @@ pub fn show(
         ui.separator();
         ui.label("Шрифт:");
         let scale_resp = ui.add(
-            egui::Slider::new(&mut state.font_scale, 0.7..=1.8)
+            egui::Slider::new(&mut state.font_scale, 0.7..=2.2)
                 .step_by(0.1)
                 .fixed_decimals(1)
                 .suffix("x"),

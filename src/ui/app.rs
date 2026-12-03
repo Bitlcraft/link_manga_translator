@@ -94,7 +94,7 @@ impl MangaTranslatorApp {
 
         let mut viewer_state = ViewerState::default();
         viewer_state.zoom_anchor = config.zoom_anchor;
-        viewer_state.font_scale = config.font_scale.clamp(0.7, 1.8);
+        viewer_state.font_scale = config.font_scale.clamp(0.7, 2.2);
         let auto_open_models = !models_state.inventory.all_required_ready;
 
         Self {
@@ -585,6 +585,9 @@ impl MangaTranslatorApp {
                                 revision: 1,
                             })
                             .collect();
+                        if (self.viewer_state.font_scale - 1.0).abs() > 0.01 {
+                            self.rerender_all_pages_for_font_scale();
+                        }
                         self.status_line = format!(
                             "Готово: переведено {} стр. (источник: {})",
                             self.pages.len(),
@@ -815,7 +818,7 @@ impl eframe::App for MangaTranslatorApp {
                 let enter_pressed =
                     url_resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
 
-                ui.menu_button("История ▾", |ui| {
+                ui.menu_button("История ▼", |ui| {
                     if self.config.recent_urls.is_empty() {
                         ui.weak("История ссылок пуста");
                     } else {

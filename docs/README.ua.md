@@ -25,6 +25,17 @@
 
 ---
 
+## 📸 Як виглядає програма
+
+<p align="center">
+  <img src="images/screenshot_side_by_side.png" alt="Link Manga Translator — режим Side-by-Side" width="100%" />
+</p>
+<p align="center">
+  <em>Режим Side-by-Side: локальний переклад коміксу за посиланням з X / Twitter — автоматична детекція баблів, OCR, очищення, верстка та інспектор тексту праворуч.</em>
+</p>
+
+---
+
 ## ✨ Можливості
 
 - **Завантаження за посиланням (X / Twitter, Pixiv та інші сайти)**
