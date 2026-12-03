@@ -363,7 +363,8 @@ impl AppConfig {
 
     pub fn load_from_file(path: &Path) -> Result<Self, AppError> {
         let raw = std::fs::read_to_string(path)?;
-        serde_json::from_str::<Self>(&raw)
+        let clean = raw.trim_start_matches('\u{feff}');
+        serde_json::from_str::<Self>(clean)
             .map_err(|e| AppError::Config(format!("Failed to parse {}: {e}", path.display())))
     }
 
