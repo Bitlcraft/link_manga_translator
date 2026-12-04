@@ -53,7 +53,7 @@
   - **Beginner Auto-Setup**: Automatically detects your GPU (**NVIDIA CUDA**, **AMD/Intel Vulkan + DirectML**, **Apple Silicon Metal**, or **CPU**), VRAM, and RAM, recommends the best model for your PC, and installs everything in 1 click.
   - **Built-in Hugging Face Browser**: Search GGUF repositories on Hugging Face, inspect quantizations, and download directly inside the app.
   - **Bring Your Own Model**: Pick any local `.gguf` file from disk.
-  - **Portable Storage**: All configs, models, and caches live in `data/` right next to the executable by default (or any custom folder you choose).
+  - **Portable Storage**: Config (`config.json`), downloaded models (`models/`), local runtimes (`runtime/`), and cache (`cache/`) live right next to the executable by default (or any custom folder you choose), with a built-in **Uninstall & Reset** tab.
 - **Comfortable Manga Reader UI**
   - **3 View Modes**: `Overlay` (inpainted + typeset bubbles), `Side-by-Side`, and `Original + Callouts`.
   - **Cursor-Anchored or Center Zoom** (toggleable) + live **Font Scale** slider (`0.7x–2.2x`).
@@ -74,7 +74,7 @@ URL (X / Pixiv / Web) or Drag-and-Drop Local Files
 [src/ocr/] ────── ONNX Runtime (CUDA -> DirectML -> CPU)
    │              comic-text-detector -> Line/Bubble Grouping -> Auto Lang Detect -> Baberu / PP-OCRv5
    ▼
-[src/translate/]─ Local llama-server strictly on 127.0.0.1 (HY-MT1.5 / Qwen2.5 / Any GGUF)
+[src/translate/]─ Local llama-server strictly on 127.0.0.1 (Hy-MT3 / Qwen3 / Any GGUF)
    │
    ▼
 [src/render/] ─── Bubble Mask Inpainting + Adaptive Word-Wrap Typesetting (NotoSans)
@@ -87,19 +87,23 @@ URL (X / Pixiv / Web) or Drag-and-Drop Local Files
 
 ## 🚀 Quick Start
 
-### 1. Download or Build
-Build from source with Rust (2024 edition):
+### 1. Download a Prebuilt Release
+Grab the latest binary from **[GitHub Releases](https://github.com/Bitlcraft/link_manga_translator/releases/latest)**:
+- **Windows (x64)**: `link_manga_translator-windows-x64.exe`
+- **Linux (x64)**: `link_manga_translator-linux-x64.tar.gz`
+- **macOS (Apple Silicon / ARM64)**: `link_manga_translator-macos-arm64.tar.gz`
+
+Or build from source with Rust (2024 edition):
 ```bash
 git clone https://github.com/Bitlcraft/link_manga_translator.git
 cd link_manga_translator
 cargo build --release
 ```
-The compiled binary will be at `target/release/link_manga_translator.exe` (Windows) or `target/release/link_manga_translator` (macOS/Linux).
 
 ### 2. First Launch (Beginner Auto-Setup)
-1. Launch `link_manga_translator`.
+1. Launch `link_manga_translator` (creates `config.json` right next to the executable on first run).
 2. Open **⚙ Settings → ★ Beginner Auto-Setup** (opens automatically on first run).
-3. Review your detected GPU/VRAM, choose your preferred storage folder (defaults to `data/` next to the `.exe`), and click **Install & Select** on the recommended model.
+3. Review your detected GPU/VRAM, choose your preferred storage folder (defaults to the app's own folder: `models/`, `runtime/`, `cache/`), and click **Install & Select** on the recommended model (`Hy-MT3` / `Qwen3`).
 4. Paste any X/Twitter, Pixiv, or comic URL — or drag-and-drop local images — choose your target language, and press **Translate**!
 
 ---

@@ -52,7 +52,7 @@
 - **Розумний менеджер моделей та автовизначення заліза**
   - **Автоустановка для початківців**: визначає вашу відеокарту (**NVIDIA CUDA**, **AMD/Intel Vulkan + DirectML**, **Apple Silicon Metal** або **CPU**), VRAM та ОЗП і підказує найкращу модель для вашого ПК.
   - **Пошук на Hugging Face**: знаходьте та завантажуйте будь-які `.gguf`-моделі прямо у програмі.
-  - **Власні моделі** та **портативне зберігання** в теці `data/` поруч із програмою (або в обраній вами теці).
+  - **Власні моделі** та **портативне зберігання** (`config.json`, `models/`, `runtime/`, `cache/`) прямо поруч із програмою (або в обраній вами теці), плюс вкладка очищення та скидання.
 - **Зручний переглядач**
   - Режими `Overlay`, `Side-by-Side` та `Оригінал + бабли`, зум до курсора або центру, повзунок розміру шрифту, утримання `Space` для миттєвого перегляду оригіналу, згортання інспектора (`I`), історія посилань та експорт у PNG.
 
@@ -60,10 +60,15 @@
 
 ## 🚀 Швидкий старт
 
+Завантажте готову збірку з **[GitHub Releases](https://github.com/Bitlcraft/link_manga_translator/releases/latest)**:
+- **Windows (x64)**: `link_manga_translator-windows-x64.exe`
+- **Linux (x64)**: `link_manga_translator-linux-x64.tar.gz`
+- **macOS (Apple Silicon / ARM64)**: `link_manga_translator-macos-arm64.tar.gz`
+
+Або зберіть із вихідного коду (Rust, edition 2024):
 ```bash
 cargo build --release
 ```
-Зібраний файл: `target/release/link_manga_translator.exe` (Windows) або `target/release/link_manga_translator` (macOS/Linux).
 
 ---
 
