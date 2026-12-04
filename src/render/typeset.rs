@@ -213,8 +213,18 @@ pub fn wrap_lines<F: Font, SF: ScaleFont<F>>(
 struct ChosenLayout {
     font_size: f32,
     lines: Vec<String>,
+    top_ascent: f32,
     line_step: f32,
     total_h: f32,
+}
+
+fn line_metrics<F: Font, SF: ScaleFont<F>>(scaled: &SF, size: f32) -> (f32, f32, f32) {
+    // NotoSans ascent (~1.07*size) includes generous empty internal leading above capitals.
+    // Using 0.90*ascent preserves Cyrillic diacritics (Ё/Й) while avoiding pushing text down into the bottom clip edge.
+    let top_ascent = (scaled.ascent() * 0.92).max(size * 0.78);
+    let bottom_descent = (-scaled.descent()).max(size * 0.24);
+    let line_step = (size * 1.06).max(top_ascent + bottom_descent * 0.45);
+    (top_ascent, bottom_descent, line_step)
 }
 
 fn build_candidate_sizes(max_size: f32, min_size: f32) -> Vec<f32> {
@@ -222,7 +232,13 @@ fn build_candidate_sizes(max_size: f32, min_size: f32) -> Vec<f32> {
     let mut s = max_size;
     while s > min_size + 0.01 {
         sizes.push(s);
-        let step = if s > 22.0 { 2.0 } else { 1.0 };
+        let step = if s > 24.0 {
+            2.0
+        } else if s > 14.0 {
+            1.0
+        } else {
+            0.5
+        };
         s -= step;
     }
     sizes.push(min_size);
@@ -238,14 +254,13 @@ fn choose_layout(
 ) -> ChosenLayout {
     let scale_mul = font_scale.clamp(0.6, 2.5);
     // Use generous upper bound so short 1-2 line bubbles match original comic lettering size
-    let base_max = (avail_h * 0.95).min(avail_w * 0.85).clamp(20.0, 110.0);
-    let max_size = (base_max * scale_mul.min(1.35)).clamp(20.0, 130.0);
-    let min_size = (11.0 * scale_mul.min(1.5)).clamp(8.5, 22.0);
-    let readable_threshold = (16.0 * scale_mul.min(1.4)).clamp(12.0, 32.0);
+    let base_max = (avail_h * 0.95).min(avail_w * 0.85).clamp(18.0, 110.0);
+    let max_size = (base_max * scale_mul.min(1.35)).clamp(18.0, 130.0);
+    // Allow shrinking down to 5.5px on small low-res bubbles so translated words are never cut off
+    let min_size = (5.5 * scale_mul.min(1.2)).clamp(5.5, 9.0);
+    let readable_threshold = (14.0 * scale_mul.min(1.3)).clamp(10.0, 26.0);
     let max_w = (avail_w - 2.0).max(1.0);
     let sizes = build_candidate_sizes(max_size, min_size);
-    // Visual line height in NotoSans is ~0.88 of full ascent+descent box; tight manga leading = 0.98 * size
-    let leading_mul = 0.98f32;
 
     // Pass 1: fit cleanly without mid-word forced breaks
     let mut pass1_best: Option<ChosenLayout> = None;
@@ -255,15 +270,14 @@ fn choose_layout(
         if forced_break || lines.is_empty() {
             continue;
         }
-        let line_h = (scaled.ascent() - scaled.descent()).max(size * 0.85);
-        let visual_h = size * 0.88;
-        let line_step = (line_h * 0.92).max(size * leading_mul);
-        let total_h = (lines.len() - 1) as f32 * line_step + visual_h;
+        let (top_ascent, bottom_descent, line_step) = line_metrics(&scaled, size);
+        let total_h = (lines.len() - 1) as f32 * line_step + top_ascent + bottom_descent;
         let all_fit_w = lines.iter().all(|l| measure_width(&scaled, l) <= avail_w);
         if all_fit_w && total_h <= avail_h {
             pass1_best = Some(ChosenLayout {
                 font_size: size,
                 lines,
+                top_ascent,
                 line_step,
                 total_h,
             });
@@ -276,6 +290,7 @@ fn choose_layout(
             return ChosenLayout {
                 font_size: p1.font_size,
                 lines: p1.lines.clone(),
+                top_ascent: p1.top_ascent,
                 line_step: p1.line_step,
                 total_h: p1.total_h,
             };
@@ -289,10 +304,8 @@ fn choose_layout(
         if lines.is_empty() {
             continue;
         }
-        let line_h = (scaled.ascent() - scaled.descent()).max(size * 0.85);
-        let visual_h = size * 0.88;
-        let line_step = (line_h * 0.92).max(size * leading_mul);
-        let total_h = (lines.len() - 1) as f32 * line_step + visual_h;
+        let (top_ascent, bottom_descent, line_step) = line_metrics(&scaled, size);
+        let total_h = (lines.len() - 1) as f32 * line_step + top_ascent + bottom_descent;
         let all_fit_w = lines.iter().all(|l| measure_width(&scaled, l) <= avail_w);
         if all_fit_w && total_h <= avail_h {
             if let Some(p1) = pass1_best {
@@ -303,6 +316,7 @@ fn choose_layout(
             return ChosenLayout {
                 font_size: size,
                 lines,
+                top_ascent,
                 line_step,
                 total_h,
             };
@@ -313,26 +327,29 @@ fn choose_layout(
         return p1;
     }
 
-    // Pass 3: floor at min_size (or 8px) and clip excess lines vertically so text never bleeds outside bbox
-    let floor_size = min_size.min(avail_h.max(8.0));
+    // Pass 3: absolute last resort for tiny degenerate boxes — floor at 5.5px and fit maximum possible lines
+    let floor_size = min_size.min(avail_h.max(5.5));
     let scaled = font.as_scaled(PxScale::from(floor_size));
     let (mut lines, _) = wrap_lines(&scaled, text, max_w);
-    let line_h = (scaled.ascent() - scaled.descent()).max(floor_size * 0.85);
-    let visual_h = floor_size * 0.88;
-    let line_step = (line_h * 0.92).max(floor_size * leading_mul);
-    let max_lines = ((avail_h / line_step).floor() as usize).max(1);
+    let (top_ascent, bottom_descent, line_step) = line_metrics(&scaled, floor_size);
+    let max_lines = if avail_h >= top_ascent + bottom_descent {
+        (((avail_h - (top_ascent + bottom_descent)) / line_step).floor() as usize) + 1
+    } else {
+        1
+    };
     if lines.len() > max_lines {
         lines.truncate(max_lines);
     }
     let total_h = if lines.is_empty() {
         0.0
     } else {
-        (lines.len() - 1) as f32 * line_step + visual_h
+        (lines.len() - 1) as f32 * line_step + top_ascent + bottom_descent
     };
 
     ChosenLayout {
         font_size: floor_size,
         lines,
+        top_ascent,
         line_step,
         total_h,
     }
@@ -422,7 +439,7 @@ pub fn draw_translated_bubble_scaled(
         }
         let line_w = measure_width(&scaled, line);
         let mut pen_x = inner_x + ((avail_w - line_w) * 0.5).max(0.0);
-        let baseline_y = start_top_y + (line_idx as f32) * layout.line_step + scaled.ascent();
+        let baseline_y = start_top_y + layout.top_ascent + (line_idx as f32) * layout.line_step;
 
         let mut prev_gid = None;
         for ch in line.chars() {
@@ -574,6 +591,28 @@ mod tests {
             },
         ] {
             draw_translated_bubble(&mut canvas, &font, bad, "Тест", [255, 255, 255, 255]);
+        }
+    }
+
+    #[test]
+    fn compact_bubble_never_clips_or_drops_last_line_at_default_scale() {
+        let font = load_embedded_font().unwrap();
+        let text = "ЭТО СЛОЖНЕЕ, ЧЕМ Я ДУМАЛ.";
+        for (avail_w, avail_h) in [(90.0_f32, 62.0_f32), (72.0, 50.0), (60.0, 44.0)] {
+            let layout = choose_layout(&font, text, avail_w, avail_h, 1.0);
+            let joined = layout.lines.join(" ");
+            assert!(
+                joined.contains("ДУМАЛ."),
+                "last word was truncated in {avail_w}x{avail_h}: lines={:?}",
+                layout.lines
+            );
+            assert!(
+                layout.total_h <= avail_h + 0.01,
+                "layout height {} exceeded avail_h {} for {avail_w}x{avail_h} (font_size={})",
+                layout.total_h,
+                avail_h,
+                layout.font_size
+            );
         }
     }
 }
